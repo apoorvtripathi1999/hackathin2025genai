@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      width: 360px;
+      padding: 20px;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #0f1115;
+      color: white;
+    }
+
+    .header {
+      margin-bottom: 20px;
+    }
+
+    h1 {
+      font-size: 20px;
+      font-weight: 700;
+      background: linear-gradient(135deg, #60a5fa, #a78bfa);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 8px;
+    }
+
+    .subtitle {
+      font-size: 14px;
+      color: #9ca3af;
+    }
+
+    .section {
+      background: #1f2937;
+      border: 1px solid #374151;
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+
+    .status {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .status-indicator {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: #6b7280;
+    }
+
+    .status-indicator.recording {
+      background: #ef4444;
+      animation: pulse 2s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.5; }
+    }
+
+    .status-text {
+      font-size: 14px;
+      font-weight: 500;
+    }
+
+    .meeting-title {
+      margin-bottom: 12px;
+    }
+
+    label {
+      display: block;
+      font-size: 13px;
+      font-weight: 500;
+      margin-bottom: 6px;
+      color: #d1d5db;
+    }
+
+    input[type="text"] {
+      width: 100%;
+      padding: 10px 12px;
+      background: #111827;
+      border: 1px solid #374151;
+      border-radius: 8px;
+      color: white;
+      font-size: 14px;
+    }
+
+    input[type="text"]:focus {
+      outline: none;
+      border-color: #60a5fa;
+    }
+
+    .consent-section {
+      margin: 16px 0;
+    }
+
+    .consent-checkbox {
+      display: flex;
+      align-items: start;
+      gap: 10px;
+      padding: 12px;
+      background: #1f2937;
+      border: 1px solid #fbbf24;
+      border-radius: 8px;
+    }
+
+    .consent-checkbox input[type="checkbox"] {
+      margin-top: 2px;
+      width: 18px;
+      height: 18px;
+      cursor: pointer;
+    }
+
+    .consent-text {
+      font-size: 13px;
+      color: #fbbf24;
+      line-height: 1.5;
+    }
+
+    .warning {
+      font-size: 12px;
+      color: #9ca3af;
+      margin-top: 8px;
+      padding: 8px;
+      background: #1f2937;
+      border-radius: 6px;
+    }
+
+    button {
+      width: 100%;
+      padding: 12px;
+      border: none;
+      border-radius: 8px;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    button:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .btn-start {
+      background: #2563eb;
+      color: white;
+    }
+
+    .btn-start:hover:not(:disabled) {
+      background: #1d4ed8;
+    }
+
+    .btn-stop {
+      background: #ef4444;
+      color: white;
+    }
+
+    .btn-stop:hover:not(:disabled) {
+      background: #dc2626;
+    }
+
+    .btn-secondary {
+      background: #374151;
+      color: white;
+      margin-top: 8px;
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      background: #4b5563;
+    }
+
+    .duration {
+      text-align: center;
+      font-size: 24px;
+      font-weight: 700;
+      margin: 16px 0;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .error {
+      background: #7f1d1d;
+      border: 1px solid #dc2626;
+      padding: 12px;
+      border-radius: 8px;
+      margin-bottom: 16px;
+      font-size: 13px;
+      color: #fca5a5;
+    }
+
+    .success {
+      background: #14532d;
+      border: 1px solid #16a34a;
+      padding: 12px;
+      border-radius: 8px;
+      margin-bottom: 16px;
+      font-size: 13px;
+      color: #86efac;
+    }
+
+    .link {
+      color: #60a5fa;
+      text-decoration: none;
+      font-size: 13px;
+    }
+
+    .link:hover {
+      text-decoration: underline;
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <h1>Meeting Recorder</h1>
+    <p class="subtitle">Record and transcribe your meetings</p>
+  </div>
+
+  <div id="error" class="error" style="display: none;"></div>
+  <div id="success" class="success" style="display: none;"></div>
+
+  <div id="loginView" style="display: none;">
+    <div class="section">
+      <h2 style="font-size: 18px; margin-bottom: 16px;">Sign In Required</h2>
+      
+      <div style="margin-bottom: 16px;">
+        <label for="loginEmail">Email</label>
+        <input type="text" id="loginEmail" placeholder="your@email.com" />
+      </div>
+
+      <div style="margin-bottom: 16px;">
+        <label for="loginPassword">Password</label>
+        <input type="password" id="loginPassword" placeholder="••••••••" />
+      </div>
+
+      <button class="btn-start" id="loginBtn">Sign In</button>
+      
+      <div style="text-align: center; margin-top: 16px; font-size: 13px; color: #9ca3af;">
+        Don't have an account?<br>
+        <a href="http://localhost:5173/signup" target="_blank" class="link" style="font-size: 13px;">
+          Create account on web app →
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <div id="mainView" class="section">
+    <div class="status">
+      <div class="status-indicator" id="statusIndicator"></div>
+      <div class="status-text" id="statusText">Ready to record</div>
+    </div>
+
+    <div id="recordingView" style="display: none;">
+      <div class="duration" id="duration">00:00</div>
+      <button class="btn-stop" id="stopBtn">Stop Recording</button>
+    </div>
+
+    <div id="idleView">
+      <div class="meeting-title">
+        <label for="meetingTitle">Meeting Title</label>
+        <input type="text" id="meetingTitle" placeholder="e.g., Q4 Strategy Review" />
+      </div>
+
+      <div class="consent-section">
+        <div class="consent-checkbox">
+          <input type="checkbox" id="consentCheckbox" />
+          <label for="consentCheckbox" class="consent-text">
+            I confirm that I have informed all participants that this meeting is being recorded
+            and have obtained their consent as required by law.
+          </label>
+        </div>
+        <div class="warning">
+          ⚠️ Recording without consent may be illegal in your jurisdiction. You are responsible
+          for compliance with all applicable laws.
+        </div>
+      </div>
+
+      <button class="btn-start" id="startBtn" disabled>Start Recording</button>
+      <button class="btn-secondary" id="optionsBtn">Extension Settings</button>
+      <button class="btn-secondary" id="logoutBtn" style="margin-top: 8px; background: #7f1d1d;">Sign Out</button>
+    </div>
+  </div>
+
+  <div style="text-align: center; margin-top: 16px;">
+    <a href="http://localhost:5173/app/dashboard" target="_blank" class="link">
+      View your meetings →
+    </a>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>

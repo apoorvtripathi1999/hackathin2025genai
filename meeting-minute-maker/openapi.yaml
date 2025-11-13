@@ -1,0 +1,576 @@
+openapi: 3.0.3
+info:
+  title: Meeting Minute Maker API
+  description: |
+    API for upload, processing, and retrieval of meeting transcripts and structured minutes.
+    Auth required for user endpoints. Internal endpoints accept a webhook secret or API key.
+  version: 1.0.0
+servers:
+  - url: https://api.example.com
+    description: Production
+  - url: http://localhost:5000
+    description: Local dev
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    webhookApiKey:
+      type: apiKey
+      in: header
+      name: X-WEBHOOK-KEY
+  schemas:
+    User:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+          format: email
+        name:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+      required: [id, email]
+      examples:
+        UserExample:
+          value:
+            id: "3fa85f64-5717-4562-b3fc-2c963f66afa6"
+            email: "user@example.com"
+            name: "John Doe"
+            created_at: "2025-11-12T14:30:00Z"
+
+    MeetingMetadata:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        user_id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        start_time:
+          type: string
+          format: date-time
+        end_time:
+          type: string
+          format: date-time
+        participants:
+          type: array
+          items:
+            type: string
+          description: List of emails or names when available
+        audio_s3_path:
+          type: string
+        transcript_s3_path:
+          type: string
+        status:
+          type: string
+          enum: [uploaded, processing, done, failed]
+        created_at:
+          type: string
+          format: date-time
+      required: [id, user_id, status]
+      examples:
+        MeetingMetadataExample:
+          value:
+            id: "a1b2c3d4-5678-90ab-cdef-1234567890ab"
+            user_id: "3fa85f64-5717-4562-b3fc-2c963f66afa6"
+            title: "Project Kickoff"
+            start_time: "2025-11-12T10:00:00Z"
+            end_time: "2025-11-12T10:45:00Z"
+            participants: ["alice@example.com", "bob@example.com"]
+            audio_s3_path: "uploads/audio.mp3"
+            transcript_s3_path: "transcripts/audio.txt"
+            status: "done"
+            created_at: "2025-11-12T11:00:00Z"
+
+    Topic:
+      type: object
+      properties:
+        topic:
+          type: string
+        summary:
+          type: string
+
+    Decision:
+      type: object
+      properties:
+        decision:
+          type: string
+        owner:
+          type: string
+          nullable: true
+        timestamp:
+          type: string
+          format: date-time
+        context:
+          type: string
+
+    ActionItem:
+      type: object
+      properties:
+        title:
+          type: string
+        owner:
+          type: string
+          nullable: true
+        due_date:
+          type: string
+          format: date
+          nullable: true
+        notes:
+          type: string
+        timestamp:
+          type: string
+          format: date-time
+
+    MeetingSummary:
+      type: object
+      properties:
+        meeting_id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        start_time:
+          type: string
+          format: date-time
+        end_time:
+          type: string
+          format: date-time
+        attendees:
+          type: array
+          items:
+            type: string
+        topics:
+          type: array
+          items:
+            $ref: '#/components/schemas/Topic'
+        decisions:
+          type: array
+          items:
+            $ref: '#/components/schemas/Decision'
+        action_items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ActionItem'
+        weekly_goals:
+          type: array
+          items:
+            type: string
+      examples:
+        MeetingSummaryExample:
+          value:
+            meeting_id: "a1b2c3d4-5678-90ab-cdef-1234567890ab"
+            title: "Weekly Sprint Planning"
+            start_time: "2025-11-10T10:00:00Z"
+            end_time: "2025-11-10T10:45:00Z"
+            attendees: ["alice@example.com", "bob@example.com"]
+            topics:
+              - topic: "Release timeline"
+                summary: "We aim to freeze features by Nov 20; testing will start Nov 21."
+              - topic: "QA resourcing"
+                summary: "Hire 1 contractor to assist with regression testing."
+            decisions:
+              - decision: "Freeze features Nov 20"
+                owner: "alice@example.com"
+                context: "All feature branches should be merged by Nov 19"
+            action_items:
+              - title: "Merge outstanding PRs"
+                owner: "bob@example.com"
+                due_date: "2025-11-19"
+                notes: ""
+            weekly_goals: ["Complete integration tests for payments", "Confirm release checklist"]
+
+    PresignedUploadRequest:
+      type: object
+      properties:
+        filename:
+          type: string
+        content_type:
+          type: string
+      required: [filename, content_type]
+      examples:
+        PresignedUploadRequestExample:
+          value:
+            filename: "meeting.mp3"
+            content_type: "audio/mpeg"
+
+    PresignedUploadResponse:
+      type: object
+      properties:
+        upload_url:
+          type: string
+        fields:
+          type: object
+          additionalProperties: true
+        object_key:
+          type: string
+      examples:
+        PresignedUploadResponseExample:
+          value:
+            upload_url: "https://my-bucket.s3.amazonaws.com/"
+            fields:
+              key: "uploads/meeting.mp3"
+              AWSAccessKeyId: "AKIA..."
+              policy: "..."
+              signature: "..."
+            object_key: "uploads/meeting.mp3"
+
+    CreateMeetingRequest:
+      type: object
+      properties:
+        object_key:
+          type: string
+        title:
+          type: string
+        start_time:
+          type: string
+          format: date-time
+        end_time:
+          type: string
+        participants:
+          type: array
+          items:
+            type: string
+      required: [object_key]
+      examples:
+        CreateMeetingRequestExample:
+          value:
+            object_key: "uploads/meeting.mp3"
+            title: "Project Kickoff"
+            start_time: "2025-11-12T10:00:00Z"
+            end_time: "2025-11-12T10:45:00Z"
+            participants: ["alice@example.com", "bob@example.com"]
+
+    QueryRequest:
+      type: object
+      properties:
+        question:
+          type: string
+      required: [question]
+      examples:
+        QueryRequestExample:
+          value:
+            question: "What was the decision on the release timeline?"
+
+    QueryResponse:
+      type: object
+      properties:
+        answer:
+          type: string
+        sources:
+          type: array
+          items:
+            type: object
+            properties:
+              chunk_index:
+                type: integer
+              timestamp:
+                type: string
+              excerpt:
+                type: string
+      examples:
+        QueryResponseExample:
+          value:
+            answer: "The team decided to freeze features on November 20th."
+            sources:
+              - chunk_index: 5
+                timestamp: "00:15:30"
+                excerpt: "...Alice said we should freeze all features by the 20th..."
+
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+      examples:
+        ErrorExample:
+          value:
+            error: "Resource not found"
+
+paths:
+  /api/upload-signed-url:
+    post:
+      summary: Request presigned URL for audio upload
+      description: Returns a presigned URL (S3 or compatible) for the client to upload audio directly.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PresignedUploadRequest'
+            examples:
+              Default:
+                $ref: '#/components/schemas/PresignedUploadRequest/examples/PresignedUploadRequestExample'
+      responses:
+        '200':
+          description: presigned upload information
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PresignedUploadResponse'
+            examples:
+              Default:
+                $ref: '#/components/schemas/PresignedUploadResponse/examples/PresignedUploadResponseExample'
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+            examples:
+              Default:
+                $ref: '#/components/schemas/ErrorResponse/examples/ErrorExample'
+
+  /api/meetings:
+    post:
+      summary: Create meeting record after upload
+      description: Create meeting metadata referencing the uploaded object. Enqueues processing job.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateMeetingRequest'
+            examples:
+              Default:
+                $ref: '#/components/schemas/CreateMeetingRequest/examples/CreateMeetingRequestExample'
+      responses:
+        '201':
+          description: meeting created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MeetingMetadata'
+            examples:
+              Default:
+                $ref: '#/components/schemas/MeetingMetadata/examples/MeetingMetadataExample'
+        '400':
+          description: bad request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+            examples:
+              Default:
+                $ref: '#/components/schemas/ErrorResponse/examples/ErrorExample'
+
+    get:
+      summary: List meetings for the current user
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: date_from
+          schema:
+            type: string
+            format: date
+        - in: query
+          name: date_to
+          schema:
+            type: string
+            format: date
+        - in: query
+          name: search
+          schema:
+            type: string
+      responses:
+        '200':
+          description: list of meetings
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/MeetingMetadata'
+              examples:
+                Default:
+                  value:
+                    - $ref: '#/components/schemas/MeetingMetadata/examples/MeetingMetadataExample'
+
+  /api/meetings/{meeting_id}:
+    get:
+      summary: Get meeting detail and summary
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: meeting_id
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: meeting detail and summary
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  meeting:
+                    $ref: '#/components/schemas/MeetingMetadata'
+                  summary:
+                    $ref: '#/components/schemas/MeetingSummary'
+              examples:
+                Default:
+                  value:
+                    meeting:
+                      $ref: '#/components/schemas/MeetingMetadata/examples/MeetingMetadataExample'
+                    summary:
+                      $ref: '#/components/schemas/MeetingSummary/examples/MeetingSummaryExample'
+        '404':
+          description: not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+            examples:
+              Default:
+                $ref: '#/components/schemas/ErrorResponse/examples/ErrorExample'
+
+  /api/meetings/{meeting_id}/ask:
+    post:
+      summary: Ask a question about a meeting (RAG)
+      description: Returns an answer synthesized from the meeting's transcript/chunks.
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: meeting_id
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/QueryRequest'
+            examples:
+              Default:
+                $ref: '#/components/schemas/QueryRequest/examples/QueryRequestExample'
+      responses:
+        '200':
+          description: answer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QueryResponse'
+              examples:
+                Default:
+                $ref: '#/components/schemas/QueryResponse/examples/QueryResponseExample'
+        '400':
+          description: bad request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                Default:
+                $ref: '#/components/schemas/ErrorResponse/examples/ErrorExample'
+
+  /api/webhook/processing-complete:
+    post:
+      summary: Internal webhook for job completion
+      description: Worker calls this when processing (ASR + summarization) completes. Protected with an API key.
+      security:
+        - webhookApiKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                meeting_id:
+                  type: string
+                status:
+                  type: string
+                  enum: [done, failed]
+                summary:
+                  $ref: '#/components/schemas/MeetingSummary'
+      responses:
+        '200':
+          description: acknowledged
+        '401':
+          description: unauthorized
+
+  /webhook/stripe:
+    post:
+      summary: Stripe webhook endpoint
+      description: Handle subscription events (invoice.paid, customer.subscription.created, etc.).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: acknowledged
+
+  /internal/process-job:
+    post:
+      summary: Trigger processing job (internal)
+      description: For worker orchestration; internal use only.
+      security:
+        - webhookApiKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                meeting_id:
+                  type: string
+                s3_object_key:
+                  type: string
+      responses:
+        '202':
+          description: accepted
+
+  /api/users/me:
+    get:
+      summary: Get profile & subscription status
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: profile
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+              examples:
+                Default:
+                  $ref: '#/components/schemas/User/examples/UserExample'
+
+security:
+  - bearerAuth: []
+
+tags:
+  - name: meetings
+    description: Meeting upload, metadata, and summaries
+  - name: rag
+    description: Retrieval-augmented QA endpoints
+  - name: internal
+    description: Internal worker/webhook endpoints
+
+
+# End of OpenAPI

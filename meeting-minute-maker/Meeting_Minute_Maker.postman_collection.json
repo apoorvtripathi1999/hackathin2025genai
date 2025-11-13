@@ -1,0 +1,176 @@
+{
+	"info": {
+		"_postman_id": "a8c4d3e6-a8d3-4b1e-8a3e-6d3e4a1b2c3d",
+		"name": "Meeting Minute Maker API",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+	},
+	"item": [
+		{
+			"name": "Users",
+			"item": [
+				{
+					"name": "Get Current User",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/api/users/me",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"users",
+								"me"
+							]
+						},
+						"description": "Returns a demo user profile."
+					},
+					"response": []
+				}
+			]
+		},
+		{
+			"name": "Meetings",
+			"item": [
+				{
+					"name": "Upload and Process Audio",
+					"request": {
+						"method": "POST",
+						"header": [],
+						"body": {
+							"mode": "formdata",
+							"formdata": [
+								{
+									"key": "file",
+									"type": "file",
+									"src": []
+								}
+							]
+						},
+						"url": {
+							"raw": "{{baseUrl}}/api/process",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"process"
+							]
+						},
+						"description": "Upload an audio file directly. The starter API will save it and return a mock summary."
+					},
+					"response": []
+				},
+				{
+					"name": "List Meetings",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/api/meetings",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"meetings"
+							]
+						},
+						"description": "Retrieves a list of all processed meetings (in-memory for the starter)."
+					},
+					"response": []
+				},
+				{
+					"name": "Get Meeting by ID",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/api/meetings/:meeting_id",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"meetings",
+								":meeting_id"
+							],
+							"variable": [
+								{
+									"key": "meeting_id",
+									"value": "your_meeting_id_here",
+									"description": "Get this ID from the 'Upload' or 'List' response."
+								}
+							]
+						},
+						"description": "Fetches details and the summary for a specific meeting."
+					},
+					"response": []
+				},
+				{
+					"name": "Ask a Question (RAG)",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"question\": \"What was the main decision?\"\n}"
+						},
+						"url": {
+							"raw": "{{baseUrl}}/api/meetings/:meeting_id/ask",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"meetings",
+								":meeting_id",
+								"ask"
+							],
+							"variable": [
+								{
+									"key": "meeting_id",
+									"value": "your_meeting_id_here"
+								}
+							]
+						},
+						"description": "Sends a question to the RAG endpoint for a specific meeting."
+					},
+					"response": []
+				}
+			]
+		}
+	],
+	"event": [
+		{
+			"listen": "prerequest",
+			"script": {
+				"type": "text/javascript",
+				"exec": [
+					""
+				]
+			}
+		},
+		{
+			"listen": "test",
+			"script": {
+				"type": "text/javascript",
+				"exec": [
+					""
+				]
+			}
+		}
+	],
+	"variable": [
+		{
+			"key": "baseUrl",
+			"value": "http://localhost:5000"
+		}
+	]
+}

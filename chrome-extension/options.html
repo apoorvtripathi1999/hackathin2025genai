@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>Meeting Recorder Settings</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #0f1115;
+      color: white;
+      padding: 40px;
+      min-height: 100vh;
+    }
+
+    .container {
+      max-width: 800px;
+      margin: 0 auto;
+    }
+
+    h1 {
+      font-size: 32px;
+      font-weight: 700;
+      background: linear-gradient(135deg, #60a5fa, #a78bfa);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 12px;
+    }
+
+    .subtitle {
+      font-size: 16px;
+      color: #9ca3af;
+      margin-bottom: 40px;
+    }
+
+    .section {
+      background: #1f2937;
+      border: 1px solid #374151;
+      border-radius: 16px;
+      padding: 24px;
+      margin-bottom: 24px;
+    }
+
+    h2 {
+      font-size: 20px;
+      font-weight: 600;
+      margin-bottom: 16px;
+    }
+
+    .form-group {
+      margin-bottom: 20px;
+    }
+
+    label {
+      display: block;
+      font-size: 14px;
+      font-weight: 500;
+      margin-bottom: 8px;
+      color: #d1d5db;
+    }
+
+    input[type="text"],
+    input[type="password"] {
+      width: 100%;
+      padding: 12px 16px;
+      background: #111827;
+      border: 1px solid #374151;
+      border-radius: 8px;
+      color: white;
+      font-size: 15px;
+    }
+
+    input:focus {
+      outline: none;
+      border-color: #60a5fa;
+    }
+
+    .help-text {
+      font-size: 13px;
+      color: #9ca3af;
+      margin-top: 6px;
+      line-height: 1.5;
+    }
+
+    .code {
+      background: #111827;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-family: 'Courier New', monospace;
+      font-size: 12px;
+    }
+
+    button {
+      padding: 12px 24px;
+      border: none;
+      border-radius: 8px;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .btn-primary {
+      background: #2563eb;
+      color: white;
+    }
+
+    .btn-primary:hover {
+      background: #1d4ed8;
+    }
+
+    .btn-secondary {
+      background: #374151;
+      color: white;
+      margin-left: 12px;
+    }
+
+    .btn-secondary:hover {
+      background: #4b5563;
+    }
+
+    .success {
+      background: #14532d;
+      border: 1px solid #16a34a;
+      padding: 16px;
+      border-radius: 8px;
+      margin-bottom: 24px;
+      font-size: 14px;
+      color: #86efac;
+      display: none;
+    }
+
+    .info-box {
+      background: #1e3a8a;
+      border: 1px solid #3b82f6;
+      padding: 16px;
+      border-radius: 8px;
+      margin-bottom: 24px;
+    }
+
+    .info-box h3 {
+      font-size: 16px;
+      margin-bottom: 8px;
+      color: #93c5fd;
+    }
+
+    .info-box p {
+      font-size: 14px;
+      color: #bfdbfe;
+      line-height: 1.6;
+    }
+
+    .info-box a {
+      color: #60a5fa;
+      text-decoration: none;
+    }
+
+    .info-box a:hover {
+      text-decoration: underline;
+    }
+
+    .button-group {
+      display: flex;
+      gap: 12px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Extension Settings</h1>
+    <p class="subtitle">Configure your Meeting Minute Maker extension</p>
+
+    <div id="success" class="success">Settings saved successfully!</div>
+
+    <div class="info-box">
+      <h3>🔑 Authentication</h3>
+      <p>
+        Sign in through the extension popup to connect with your Meeting Minute Maker account.
+        <a href="http://localhost:5173/login" target="_blank">Open web app</a> to create an account or manage your meetings.
+      </p>
+    </div>
+
+    <div class="section">
+      <h2>API Configuration</h2>
+      
+      <div class="form-group">
+        <label for="apiKey">Authentication Status</label>
+        <input type="password" id="apiKey" placeholder="Not signed in" readonly />
+        <p class="help-text">
+          Sign in through the extension popup to authenticate. Your session is managed automatically.
+        </p>
+      </div>
+
+      <div class="form-group">
+        <label for="apiEndpoint">Web App URL</label>
+        <input type="text" id="apiEndpoint" placeholder="http://localhost:5173/api" />
+        <p class="help-text">
+          The URL of your Meeting Minute Maker web app. Default: <span class="code">http://localhost:5173/api</span>
+        </p>
+      </div>
+    </div>
+
+    <div class="section">
+      <h2>Recording Settings</h2>
+      
+      <div class="form-group">
+        <label for="autoUpload">
+          <input type="checkbox" id="autoUpload" checked style="width: auto; margin-right: 8px;" />
+          Automatically upload recordings after stopping
+        </label>
+        <p class="help-text">
+          When enabled, recordings will be immediately uploaded and processed. 
+          If disabled, you'll need to manually upload recordings.
+        </p>
+      </div>
+    </div>
+
+    <div class="section">
+      <h2>Legal & Compliance</h2>
+      <div class="help-text">
+        <p style="margin-bottom: 12px;">
+          <strong>Recording Consent Requirements:</strong>
+        </p>
+        <ul style="margin-left: 20px; line-height: 1.8;">
+          <li>Always inform all participants before recording begins</li>
+          <li>Obtain explicit consent where required by law</li>
+          <li>Check your local jurisdiction's recording consent laws</li>
+          <li>Consent logs are stored locally and on the server for compliance</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="button-group">
+      <button class="btn-primary" id="saveBtn">Save Settings</button>
+      <button class="btn-secondary" id="testBtn">Test Connection</button>
+    </div>
+  </div>
+
+  <script src="options.js"></script>
+</body>
+</html>

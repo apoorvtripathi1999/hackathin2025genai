@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>Extension Test Page</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      padding: 20px;
+      background: #0f1115;
+      color: white;
+    }
+    button {
+      padding: 10px 20px;
+      margin: 10px;
+      font-size: 16px;
+      cursor: pointer;
+    }
+    pre {
+      background: #1f2937;
+      padding: 10px;
+      border-radius: 8px;
+      overflow-x: auto;
+    }
+  </style>
+</head>
+<body>
+  <h1>Extension Storage Test</h1>
+  
+  <button onclick="testAddMeeting()">Add Test Meeting</button>
+  <button onclick="viewStorage()">View Extension Storage</button>
+  <button onclick="viewWebsiteStorage()">View Website localStorage</button>
+  <button onclick="clearAll()">Clear All</button>
+  
+  <h2>Output:</h2>
+  <pre id="output">Click a button to test...</pre>
+
+  <script>
+    async function testAddMeeting() {
+      const meeting = {
+        id: Date.now().toString(),
+        title: 'Test Meeting ' + new Date().toLocaleTimeString(),
+        status: 'processing',
+        created_at: new Date().toISOString(),
+        user_email: 'test@example.com'
+      };
+
+      // Add to extension storage
+      const result = await chrome.storage.local.get(['meetings']);
+      const meetings = result.meetings || [];
+      meetings.unshift(meeting);
+      await chrome.storage.local.set({ meetings });
+
+      // Try to inject into website
+      const tabs = await chrome.tabs.query({ url: 'http://localhost:5173/*' });
+      
+      let output = `Created meeting: ${meeting.title}\n`;
+      output += `Extension storage updated\n`;
+      output += `Found ${tabs.length} dashboard tabs\n\n`;
+
+      if (tabs.length > 0) {
+        for (const tab of tabs) {
+          try {
+            await chrome.scripting.executeScript({
+              target: { tabId: tab.id },
+              func: (meetingData) => {
+                const meetings = JSON.parse(localStorage.getItem('meetings') || '[]');
+                meetings.unshift(meetingData);
+                localStorage.setItem('meetings', JSON.stringify(meetings));
+                window.dispatchEvent(new StorageEvent('storage', {
+                  key: 'meetings',
+                  newValue: JSON.stringify(meetings)
+                }));
+              },
+              args: [meeting]
+            });
+            output += `✓ Injected into tab ${tab.id}\n`;
+          } catch (err) {
+            output += `✗ Failed to inject into tab ${tab.id}: ${err.message}\n`;
+          }
+        }
+      }
+
+      document.getElementById('output').textContent = output;
+    }
+
+    async function viewStorage() {
+      const result = await chrome.storage.local.get(['meetings']);
+      const auth = await chrome.storage.sync.get(['authToken', 'userEmail']);
+      
+      document.getElementById('output').textContent = 
+        'Extension Storage:\n\n' +
+        'Auth: ' + JSON.stringify(auth, null, 2) + '\n\n' +
+        'Meetings: ' + JSON.stringify(result.meetings || [], null, 2);
+    }
+
+    async function viewWebsiteStorage() {
+      const tabs = await chrome.tabs.query({ url: 'http://localhost:5173/*' });
+      
+      if (tabs.length === 0) {
+        document.getElementById('output').textContent = 'No dashboard tabs open!';
+        return;
+      }
+
+      const results = await chrome.scripting.executeScript({
+        target: { tabId: tabs[0].id },
+        func: () => {
+          return {
+            meetings: localStorage.getItem('meetings'),
+            userEmail: localStorage.getItem('userEmail'),
+            authToken: localStorage.getItem('authToken'),
+            isAuthenticated: localStorage.getItem('isAuthenticated')
+          };
+        }
+      });
+
+      document.getElementById('output').textContent = 
+        'Website localStorage (from tab ' + tabs[0].id + '):\n\n' +
+        JSON.stringify(results[0].result, null, 2);
+    }
+
+    async function clearAll() {
+      await chrome.storage.local.clear();
+      await chrome.storage.sync.clear();
+      
+      const tabs = await chrome.tabs.query({ url: 'http://localhost:5173/*' });
+      if (tabs.length > 0) {
+        await chrome.scripting.executeScript({
+          target: { tabId: tabs[0].id },
+          func: () => {
+            localStorage.clear();
+          }
+        });
+      }
+
+      document.getElementById('output').textContent = 'All storage cleared!';
+    }
+  </script>
+</body>
+</html>
