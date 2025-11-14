@@ -1,6 +1,6 @@
-from fastapi import FastAPI, UploadFile, File, HTTPException, Depends
+from fastapi import FastAPI, UploadFile, File, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 from typing import List, Optional
 import uuid
 import shutil
@@ -26,6 +26,18 @@ class User(BaseModel):
     email: str
     name: Optional[str] = None
     created_at: datetime
+
+class MeetingMetadata(BaseModel):
+    id: str
+    user_id: str
+    title: Optional[str] = None
+    start_time: Optional[str] = None
+    end_time: Optional[str] = None
+    participants: Optional[List[str]] = []
+    audio_s3_path: Optional[str] = None
+    transcript_s3_path: Optional[str] = None
+    status: str
+    created_at: str
 
 class Topic(BaseModel):
     topic: str
@@ -55,6 +67,10 @@ class MeetingSummary(BaseModel):
     action_items: Optional[List[ActionItem]] = []
     weekly_goals: Optional[List[str]] = []
 
+class MeetingDetailResponse(BaseModel):
+    meeting: MeetingMetadata
+    summary: Optional[MeetingSummary] = None
+
 class CreateMeetingRequest(BaseModel):
     object_key: str
     title: Optional[str] = None
@@ -62,32 +78,49 @@ class CreateMeetingRequest(BaseModel):
     end_time: Optional[datetime] = None
     participants: Optional[List[str]] = []
 
+class PresignedUploadRequest(BaseModel):
+    filename: str
+    content_type: str
+
+class PresignedUploadResponse(BaseModel):
+    upload_url: str
+    fields: dict
+    object_key: str
+
 class QueryRequest(BaseModel):
     question: str
 
+class QuerySource(BaseModel):
+    chunk_index: int
+    timestamp: str
+    excerpt: str
+
 class QueryResponse(BaseModel):
     answer: str
-    sources: Optional[List[dict]] = []
+    sources: List[QuerySource] = []
 
 # --- In-memory stores for demo purposes ---
 MEETINGS = {}
 SUMMARIES = {}
 
 # --- Endpoints ---
-@app.post('/api/upload-signed-url')
-def upload_signed_url(payload: dict):
-    # Demo: return a local file path to upload to (not a real presigned URL)
-    filename = payload.get('filename')
+@app.post('/api/upload-signed-url', response_model=PresignedUploadResponse)
+def upload_signed_url(req: PresignedUploadRequest):
+    filename = req.filename
     if not filename:
         raise HTTPException(status_code=400, detail='filename required')
+
     object_key = f"uploads/{uuid.uuid4().hex}_{filename}"
     upload_path = os.path.join(DATA_DIR, object_key.replace('/', os.sep))
     os.makedirs(os.path.dirname(upload_path), exist_ok=True)
-    # For demo, return the local path (client should POST to /api/process in this starter)
-    return {"upload_url": f"/api/process-local?path={object_key}", "object_key": object_key}
 
+    return PresignedUploadResponse(
+        upload_url=f"/api/process-local?path={object_key}",
+        fields={},  # empty form fields for demo
+        object_key=object_key
+    )
 
-@app.post('/api/process')
+@app.post('/api/process', response_model=MeetingDetailResponse)
 def process_upload(file: UploadFile = File(...)):
     # Accept file and save locally; mimic processing and return meeting_id + summary stub
     object_key = f"uploads/{uuid.uuid4().hex}_{file.filename}"
@@ -120,10 +153,13 @@ def process_upload(file: UploadFile = File(...)):
         weekly_goals=['Demo goal']
     )
     SUMMARIES[meeting_id] = summary.dict()
-    return {"meeting_id": meeting_id, "summary": SUMMARIES[meeting_id]}
+    return {
+        "meeting": MEETINGS[meeting_id],
+        "summary": SUMMARIES[meeting_id]
+    }
 
 
-@app.post('/api/meetings')
+@app.post('/api/meetings', response_model=MeetingMetadata)
 def create_meeting(req: CreateMeetingRequest):
     meeting_id = uuid.uuid4().hex
     MEETINGS[meeting_id] = {
@@ -140,27 +176,32 @@ def create_meeting(req: CreateMeetingRequest):
     }
     return MEETINGS[meeting_id]
 
-
-@app.get('/api/meetings')
-def list_meetings():
+@app.get('/api/meetings', response_model=List[MeetingMetadata])
+def list_meetings(
+    date_from: Optional[str] = Query(None),
+    date_to: Optional[str] = Query(None),
+    search: Optional[str] = Query(None),
+):
+    # For now, we ignore filters and just return all meetings
     return list(MEETINGS.values())
 
-
-@app.get('/api/meetings/{meeting_id}')
+@app.get('/api/meetings/{meeting_id}', response_model=MeetingDetailResponse)
 def get_meeting(meeting_id: str):
     if meeting_id not in MEETINGS:
         raise HTTPException(status_code=404, detail='not found')
     return {"meeting": MEETINGS[meeting_id], "summary": SUMMARIES.get(meeting_id)}
 
 
-@app.post('/api/meetings/{meeting_id}/ask')
+@app.post('/api/meetings/{meeting_id}/ask', response_model=QueryResponse)
 def ask_meeting(meeting_id: str, req: QueryRequest):
     # Dummy RAG: return a canned response referencing meeting_id
     if meeting_id not in MEETINGS:
         raise HTTPException(status_code=404, detail='meeting not found')
     answer = f"Demo answer to '{req.question}' for meeting {meeting_id}."
-    return QueryResponse(answer=answer, sources=[])
-
+return QueryResponse(
+    answer=answer,
+    sources=[]   # still empty for now, but schema is correct
+)
 
 @app.post('/api/webhook/processing-complete')
 def webhook_processing_complete(payload: dict):
@@ -168,6 +209,6 @@ def webhook_processing_complete(payload: dict):
     return {"status": "acknowledged"}
 
 
-@app.get('/api/users/me')
+@app.get('/api/users/me', response_model=User)
 def me():
     return User(id='demo-user', email='demo@example.com', name='Demo User', created_at=datetime.utcnow())
